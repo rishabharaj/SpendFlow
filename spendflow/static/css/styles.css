@@ -1,0 +1,35 @@
+/* Custom refinements complementing Tailwind CSS */
+.tab-btn.active,
+.tab-btn.active:hover,
+.tab-btn.active:focus-visible {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+.role-btn.active,
+.role-btn.active:hover,
+.role-btn.active:focus-visible {
+  background-color: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(79, 70, 229, 0.35);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+}
+
+.dropzone-active {
+  border-color: #4f46e5 !important;
+  background-color: #eef2ff !important;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}

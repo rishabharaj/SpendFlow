@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: spendflow-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-spendflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spendflow}
+      POSTGRES_DB: ${POSTGRES_DB:-spendflow}
+    ports:
+      - "5432:5432"
+    volumes:
+      - spendflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spendflow} -d ${POSTGRES_DB:-spendflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spendflow-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-spendflow}:${POSTGRES_PASSWORD:-spendflow}@postgres:5432/${POSTGRES_DB:-spendflow}
+      EXTRACTION_MODE: ${EXTRACTION_MODE:-hybrid}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      MLFLOW_TRACKING_URI: sqlite:///./data/mlflow.db
+      UPLOAD_DIR: /app/data/uploads
+      SAMPLE_DIR: /app/data/samples
+    volumes:
+      - spendflow_data:/app/data
+
+volumes:
+  spendflow_pgdata:
+  spendflow_data:

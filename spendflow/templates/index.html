@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} — Expense & GST Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          ₹
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-slate-900">SpendFlow AI</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+              3-Agent {{ "Google ADK" if adk_available else "Python Pipeline" }}
+            </span>
+            <span class="hidden md:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200' if vision_configured else 'bg-slate-100 text-slate-600 border border-slate-200' }}">
+              {{ "Hybrid Vision LLM + RapidOCR" if vision_configured else "Local OCR (RapidOCR -> Tesseract)" }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Indian GST Validation • ₹10k Auto-Approve Gate • 2-Way PO Match • ML Categorizer</p>
+        </div>
+      </div>
+
+      <!-- Built-in Role Switcher -->
+      <div class="flex items-center gap-3">
+        <span class="text-xs font-medium text-slate-500 hidden sm:inline">Active Role:</span>
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" id="roleSwitcher">
+          <button type="button" data-role="Employee" aria-pressed="true" class="role-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition">Employee</button>
+          <button type="button" data-role="Manager" aria-pressed="false" class="role-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-200 transition">Manager</button>
+          <button type="button" data-role="Admin" aria-pressed="false" class="role-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-200 transition">Admin</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex flex-wrap items-center justify-between gap-3">
+      <nav class="flex flex-wrap gap-2" id="mainTabs">
+        <button type="button" data-tab="dashboard" aria-current="page" class="tab-btn active px-4 py-1.5 rounded-lg text-sm font-medium bg-slate-900 text-white transition">
+          Spend Dashboard
+        </button>
+        <button type="button" data-tab="upload" aria-current="false" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition">
+          Upload & Process
+        </button>
+        <button type="button" data-tab="review" aria-current="false" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition flex items-center gap-2">
+          Manager Review
+          <span id="reviewBadge" class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+        </button>
+        <button type="button" data-tab="admin" aria-current="false" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition">
+          Admin POs & Policies
+        </button>
+      </nav>
+      <div class="text-xs text-slate-500" id="personaBanner"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Toast Banner -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg border text-sm font-medium"></div>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Active Spend</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900" id="kpiTotalSpend">₹0.00</div>
+          <div class="mt-1 text-xs text-slate-500" id="kpiExpenseCounts">0 expenses processed</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Auto-Approve Rate</div>
+          <div class="mt-2 text-2xl font-bold text-emerald-600" id="kpiAutoApproveRate">0%</div>
+          <div class="mt-1 text-xs text-slate-500">Global ₹10,000 cap (PO+GST above)</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Verified GST Credit</div>
+          <div class="mt-2 text-2xl font-bold text-indigo-600" id="kpiGstCredit">₹0.00</div>
+          <div class="mt-1 text-xs text-slate-500" id="kpiGstBreakdown">CGST + SGST + IGST</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">PO Utilization</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900" id="kpiPoUtil">0%</div>
+          <div class="mt-1 text-xs text-slate-500" id="kpiPoAmounts">₹0 / ₹0 billed</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Spend by Category</h3>
+          <div class="h-64"><canvas id="categoryChart"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Workflow Status Breakdown</h3>
+          <div class="h-64"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Top Vendors</h3>
+          <div id="topVendorsList" class="space-y-2.5 text-sm"></div>
+        </div>
+      </div>
+
+      <!-- Ledger Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-base font-semibold text-slate-900">Expense Intelligence Ledger</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="filterSearch" type="text" placeholder="Search vendor, GSTIN, INV#, PO#..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="filterStatus" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">All Statuses</option>
+              <option value="AUTO_APPROVED">Auto-Approved</option>
+              <option value="NEEDS_REVIEW">Needs Review</option>
+              <option value="APPROVED">Manager Approved</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <select id="filterCategory" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="ALL">All Categories</option>
+              <option value="Meals">Meals</option>
+              <option value="Travel">Travel</option>
+              <option value="Office Supplies">Office Supplies</option>
+              <option value="Software & SaaS">Software & SaaS</option>
+              <option value="Cloud & Infra">Cloud & Infra</option>
+              <option value="Hardware">Hardware</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Professional Services">Professional Services</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3">Vendor / Invoice</th>
+                <th class="px-4 py-3">Category (ML)</th>
+                <th class="px-4 py-3">GSTIN & Tax</th>
+                <th class="px-4 py-3">PO Match</th>
+                <th class="px-4 py-3 text-right">Total (INR)</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: UPLOAD & PROCESS -->
+    <section id="tab-upload" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h2 class="text-base font-semibold text-slate-900">Upload Receipt or Tax Invoice</h2>
+            <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 transition">
+              <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" />
+              <div class="text-sm font-medium text-slate-700">Drop JPG, PNG, WEBP, or PDF here</div>
+              <div class="text-xs text-slate-400 mt-1">or click to browse from your computer</div>
+              <div id="selectedFileName" class="mt-3 text-xs font-semibold text-indigo-600"></div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Extraction Mode</label>
+              <select id="extractionMode" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+                <option value="hybrid">Hybrid (Vision LLM if configured -> RapidOCR -> Tesseract)</option>
+                <option value="local">Local Cross-Platform OCR (RapidOCR -> Tesseract)</option>
+              </select>
+            </div>
+
+            <button id="uploadSubmitBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              Run 3-Agent SpendFlow Pipeline
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-900">5 Instant Demo Fixtures</h3>
+              <span class="text-[11px] text-slate-400">One-click test scenarios</span>
+            </div>
+            <div id="sampleFixturesContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div id="uploadResultCard" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm min-h-[420px] flex flex-col justify-center">
+            <div id="uploadPlaceholder" class="text-center text-slate-400 space-y-2">
+              <div class="text-lg font-semibold text-slate-600">3-Agent Pipeline Ready</div>
+              <p class="text-sm max-w-md mx-auto">Upload an invoice or trigger a sample fixture to watch DocumentAgent, PolicyAgent, and ApprovalAgent evaluate GST, policy caps, duplicates, and PO match in real time.</p>
+            </div>
+            <div id="uploadResultBody" class="hidden space-y-5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MANAGER SPLIT-PANE REVIEW QUEUE -->
+    <section id="tab-review" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">Flagged Review Queue</h2>
+            <span class="text-xs text-slate-500" id="queueCountLabel">0 items</span>
+          </div>
+          <div id="reviewQueueList" class="space-y-2.5 max-h-[680px] overflow-y-auto"></div>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div id="reviewEmptyState" class="text-center py-20 text-slate-400 text-sm">
+            Select a flagged expense from the queue to inspect receipt image, audit checks, and approve/reject.
+          </div>
+          <div id="reviewDetailPane" class="hidden space-y-5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN POs & POLICIES -->
+    <section id="tab-admin" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Policy & GST Thresholds</h2>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600" id="mlAccuracyPill">ML Categorizer</span>
+          </div>
+          <form id="policyForm" class="space-y-3 text-sm">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Auto-Approve Cap (₹)</label>
+                <input id="polAutoCap" type="number" step="0.01" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">PO Required Above (₹)</label>
+                <input id="polPoAbove" type="number" step="0.01" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">GSTIN Required Above (₹)</label>
+                <input id="polGstinAbove" type="number" step="0.01" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Max Receipt Age (Days)</label>
+                <input id="polMaxAge" type="number" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Category Caps JSON (INR)</label>
+              <textarea id="polCategoryLimits" rows="4" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Restricted Keywords (comma-separated)</label>
+              <input id="polRestricted" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+            </div>
+            <button type="submit" class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              Save Policy Configuration
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+          <h2 class="text-base font-semibold text-slate-900">ERP Purchase Orders</h2>
+          <form id="createPoForm" class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-sm bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <input id="newPoNum" type="text" placeholder="PO-2026-105" required class="sm:col-span-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
+            <input id="newPoVendor" type="text" placeholder="Vendor Name" required class="sm:col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
+            <input id="newPoGstin" type="text" placeholder="GSTIN (optional)" class="sm:col-span-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
+            <input id="newPoAmount" type="number" placeholder="Budget ₹" required class="sm:col-span-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
+            <button type="submit" class="sm:col-span-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Add PO</button>
+          </form>
+          <div id="poTableContainer" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Expense Detail Modal -->
+  <div id="expenseModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900" id="modalTitle">Expense Details</h3>
+        <button type="button" id="closeModalBtn" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Close</button>
+      </div>
+      <div id="modalBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

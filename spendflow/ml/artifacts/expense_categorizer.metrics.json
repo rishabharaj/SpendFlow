@@ -1,0 +1,27 @@
+{
+  "mlflow_run_id": "7e6a38dbd7c4473584df59b78187bc51",
+  "mlflow_tracking_uri": "sqlite:///./data/mlflow.db",
+  "artifact_path": "spendflow\\ml\\artifacts\\expense_categorizer.joblib",
+  "synthetic_samples": 216,
+  "sroie_samples": 200,
+  "total_samples": 416,
+  "train_samples": 312,
+  "val_samples": 104,
+  "train_accuracy": 0.9904,
+  "val_accuracy": 0.875,
+  "val_macro_f1": 0.8961,
+  "val_weighted_f1": 0.8773,
+  "per_class_f1": {
+    "Cloud & Infra": 1.0,
+    "Hardware": 0.8,
+    "Marketing": 1.0,
+    "Meals": 0.8667,
+    "Office Supplies": 0.8649,
+    "Other": 0.8,
+    "Professional Services": 0.8,
+    "Software & SaaS": 1.0,
+    "Travel": 0.9333,
+    "macro avg": 0.8961,
+    "weighted avg": 0.8773
+  }
+}

@@ -1,0 +1,31 @@
+# SpendFlow AI — Functional & Non-Functional Requirements
+
+## Core Requirements
+- **REQ-01 (Ingestion & Formats)**: Accept JPG, PNG, WEBP, and PDF receipts/invoices via multipart upload and sample quick-demo fixtures.
+- **REQ-02 (Hybrid Extraction & Cross-Platform OCR)**:
+  - Vision LLM (`Gemini` / `OpenAI`) structured extraction when API keys are configured.
+  - Cross-platform local OCR chain: `RapidOCR` (primary) -> `Tesseract` (`pytesseract` fallback) -> optional `Windows.Media.Ocr` only on `win32` when both primary and fallback are unavailable.
+  - Digital PDF text extraction + page-1 PNG preview rendering via `PyMuPDF`.
+- **REQ-03 (Indian GST Parsing & Validation)**:
+  - Extract vendor, GSTIN, invoice number, date, subtotal, CGST, SGST, IGST, GST rate, total, PO#, line items.
+  - **GSTIN rule**: Required only when `total_amount > ₹10,000`. Whenever present at *any* amount, always validate 15-character format, valid state code, and **Mod-36 checksum**; fail to `NEEDS_REVIEW` if invalid.
+  - Validate GST math (`subtotal + tax ≈ total`) and Indian GST slabs (`0%, 5%, 12%, 18%, 28%`).
+- **REQ-04 (Policy & Auto-Approve Rules)**:
+  - Global non-PO auto-approve cap: **`₹10,000`**.
+  - Category caps: `Meals: ₹5,000`, `Travel: ₹20,000`, `Office Supplies: ₹10,000`, `Software & SaaS: ₹25,000`, `Cloud & Infra: ₹50,000`, `Hardware: ₹35,000`, `Marketing: ₹25,000`, `Professional Services: ₹25,000`, `Other: ₹10,000`.
+  - Invoices `> ₹10,000` auto-approve **ONLY** with **BOTH** a valid matched PO (`MATCHED`) **AND** valid GST (valid GSTIN + valid GST math/slab), while obeying category caps and all other policy checks.
+  - Enforce receipt age limit, restricted keywords, weekend rule (configurable), and minimum OCR confidence.
+- **REQ-05 (Duplicate & 2-Way PO Matching)**:
+  - Duplicate check via SHA-256 hash, normalized vendor + invoice#, and fuzzy vendor + date window + amount.
+  - 2-way PO match against `PurchaseOrder` (vendor match, remaining balance + tolerance).
+- **REQ-06 (3-Agent Pipeline)**:
+  - Separate `DocumentAgent`, `PolicyAgent`, and `ApprovalAgent` orchestrated via Google ADK `SequentialAgent` with identical `SpendFlowAgent` fallback interface.
+- **REQ-07 (ML Categorization & MLflow)**:
+  - Train Scikit-Learn `TfidfVectorizer + LogisticRegression` on synthetic Indian GST receipts + SROIE merchant/text data; log runs, parameters, accuracy, and macro/weighted F1 to MLflow.
+- **REQ-08 (SROIE Evaluation)**:
+  - Measure real field-level Precision, Recall, and F1 for `vendor`, `date`, and `total` on SROIE test split (`Baseline` vs `Final`).
+- **REQ-09 (UI, Role Switcher & Fixtures)**:
+  - FastAPI + Tailwind UI + Chart.js with Employee / Manager / Admin Role Switcher, Manager Split-Pane Review Queue, Admin POs & Policy Config, Spend Dashboard, and all 5 sample fixtures (`clean_saas_invoice`, `clean_po_invoice`, `policy_breach_meal`, `duplicate_invoice`, `po_mismatch_hardware`).
+- **REQ-10 (Deployment & Configurable DB)**:
+  - `DATABASE_URL` supports SQLite locally and PostgreSQL (`postgresql+psycopg2://...`) in containers/Cloud Run.
+  - Provide `Dockerfile` (with `tesseract-ocr`), `docker-compose.yml` (App + Postgres), and `cloudbuild.yaml` (Cloud Run).
