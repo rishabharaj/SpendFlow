@@ -1,10 +1,10 @@
-# SpendFlow AI — Automated Expense & Indian GST Intelligence Platform
+# 💸 SpendFlow AI — Automated Expense & Indian GST Intelligence Platform
 
 **SpendFlow AI** is an automated expense and invoice processing platform built with **FastAPI**, **Tailwind CSS**, **Chart.js**, **Scikit-Learn + MLflow**, **Cross-Platform OCR (RapidOCR → Tesseract)**, **Hybrid Vision LLM**, and a **3-Agent Google ADK Pipeline**.
 
 ---
 
-## Architecture: 3-Agent Pipeline (Google ADK + Deterministic Fallback)
+## 🏗️ Architecture: 3-Agent Pipeline (Google ADK + Deterministic Fallback)
 
 Every uploaded receipt or invoice (JPG, PNG, WEBP, PDF) flows sequentially through three single-responsibility agents:
 
@@ -21,7 +21,7 @@ Every uploaded receipt or invoice (JPG, PNG, WEBP, PDF) flows sequentially throu
 
 ---
 
-## Policy & Indian GST Business Rules
+## 📜 Policy & Indian GST Business Rules
 
 - **Global Non-PO Auto-Approve Cap (`₹10,000.00`)**:
   - Expenses `≤ ₹10,000` can auto-approve without a PO (unless a PO# is explicitly present on the invoice, in which case it must match) if category caps, GST, duplicate, and policy checks pass.
@@ -34,7 +34,7 @@ Every uploaded receipt or invoice (JPG, PNG, WEBP, PDF) flows sequentially throu
 
 ---
 
-## ML Expense Categorization (Scikit-Learn + MLflow)
+## 📊 ML Expense Categorization (Scikit-Learn + MLflow)
 
 Trained via `python -m spendflow.ml.train_categorizer` using `TfidfVectorizer(ngram_range=(1, 2), max_features=6000, sublinear_tf=True)` + `LogisticRegression(C=3.0, class_weight="balanced")` on a combined dataset of curated Indian GST invoices and balanced real SROIE 2019 receipts (`rth/sroie-2019-v2` train split), tracked in **MLflow** (`sqlite:///./data/mlflow.db`):
 
@@ -50,7 +50,7 @@ Trained via `python -m spendflow.ml.train_categorizer` using `TfidfVectorizer(ng
 
 ---
 
-## SROIE 2019 Field-Level Evaluation
+## 🔍 SROIE 2019 Field-Level Evaluation
 
 Measured directly via `python scripts/evaluate_sroie.py --limit 100` on `100 / 347` receipts from the public SROIE 2019 test split (`rth/sroie-2019-v2`, output saved in [`reports/sroie_evaluation.json`](reports/sroie_evaluation.json)):
 
@@ -64,7 +64,7 @@ Measured directly via `python scripts/evaluate_sroie.py --limit 100` on `100 / 3
 
 ---
 
-## 5 Built-in Demo Sample Fixtures
+## 🧪 5 Built-in Demo Sample Fixtures
 
 1. **`clean_saas_invoice.png`** (`₹8,260.00`) — Zoho Books (`≤ ₹10,000`, valid GSTIN & 18% CGST/SGST) → `AUTO_APPROVED`
 2. **`clean_po_invoice.png`** (`₹23,600.00`) — AWS India (`> ₹10,000`, matched `PO-2026-101` + valid GSTIN & 18% IGST) → `AUTO_APPROVED`
@@ -76,7 +76,7 @@ Use the **Role Switcher** (`Employee` / `Manager` / `Admin`) in the top navigati
 
 ---
 
-## Local Development (SQLite)
+## 🚀 Local Development (SQLite)
 
 ```bash
 # 1. Create virtual environment & install dependencies
@@ -98,7 +98,7 @@ Open **http://localhost:8000** in your browser.
 
 ---
 
-## Docker Compose (Linux + PostgreSQL) & Cloud Run
+## 🐳 Docker Compose (Linux + PostgreSQL) & Cloud Run
 
 ```bash
 # Run SpendFlow AI + PostgreSQL 16 (with tesseract-ocr & RapidOCR installed)
@@ -113,7 +113,7 @@ gcloud builds submit --config cloudbuild.yaml
 
 ---
 
-## Verification & Tests
+## ✅ Verification & Tests
 
 ```bash
 python -m compileall spendflow tests scripts
